@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipe box</title>
+<meta name="description" content="Save, scan and search your recipes. No account needed. Your recipes stay on your device.">
+<meta name="theme-color" content="#c8321f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Recipes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b1110);--ink:light-dark(#2a1512,#f6ebe7);--soft:light-dark(#7a5a54,#c9aaa2);--red:light-dark(#c8321f,#a52a19);--tint:light-dark(#fdeee9,#2b1a17);--line:light-dark(#f1d6cf,#3d2723);--mus:#f2b705}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:999px;padding:0 18px;min-height:44px;font-weight:600}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--mus);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{background:var(--red);color:#fff;padding:28px 0 34px;padding-top:max(28px,env(safe-area-inset-top))}
+.hrow{display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between}
+header h1{font-size:clamp(36px,6vw,52px)}
+header p{margin:6px 0 0;opacity:.92;max-width:60ch}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.b-main{background:var(--mus);color:#2a1512}
+.b-ghost{background:#ffffff22;color:#fff;border:2px solid #ffffff88}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;margin-top:22px}
+.search{display:flex;align-items:center;background:#fff;color:#2a1512;border-radius:999px;padding:0 6px 0 18px;min-height:52px}
+.search input{border:0;background:none;flex:1;font-size:17px;outline:none;color:#2a1512;min-height:48px}
+.search input::placeholder{color:#8c6b65}
+.seg{display:flex;background:#f6e4df;border-radius:999px;padding:3px}
+.seg label{cursor:pointer;white-space:nowrap;font-size:14px;font-weight:600}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;padding:6px 12px;border-radius:999px}
+.seg input:checked+span{background:var(--red);color:#fff}
+.seg input:focus-visible+span{outline:3px solid var(--mus)}
+select#sort{background:#ffffff22;color:#fff;border:2px solid #ffffff88;border-radius:999px;padding:0 14px;min-height:52px;font-weight:600}
+select#sort option{color:#2a1512}
+@media(max-width:640px){.bar{grid-template-columns:1fr}.seg span{padding:6px 9px}}
+</style>
+</head>
+<body>
+
+<header>
+<div class="wrap">
+<div class="hrow">
+<div>
+<h1>Recipe box</h1>
+<p>Type a recipe in, or snap a photo of a card or cookbook page and the app reads it for you. Your recipes stay on this device.</p>
+</div>
+<div class="acts">
+<button class="b-main" id="addBtn" type="button">+ Add recipe</button>
+<button class="b-ghost" id="scanBtn" type="button">Scan a photo</button>
+<button class="b-ghost" id="installBtn" type="button" hidden>Install app</button>
+</div>
+</div>
+<div class="bar">
+<div class="search">
+<input id="q" type="search" placeholder="e.g. chicken, garlic" aria-label="Search recipes" autocomplete="off">
+<div class="seg" role="radiogroup" aria-label="Search in">
+<label><input type="radio" name="mode" id="mIng" value="ing" checked><span>Ingredients</span></label>
+<label><input type="radio" name="mode" id="mName" value="name"><span>Names</span></label>
+</div>
+</div>
+<select id="sort" aria-label="Sort recipes">
+<option value="az">A to Z</option>
+<option value="za">Z to A</option>
+<option value="new">Newest first</option>
+</select>
+</div>
+</div>
+</header>
+
+<style>
+main{padding:26px 0 40px}
+.meta{color:var(--soft);font-size:14px;margin:0 0 14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.card{background:var(--tint);border-radius:18px;padding:18px;text-align:left;font-weight:400;display:flex;flex-direction:column;gap:8px;min-height:150px;border:2px solid transparent}
+.card:hover{border-color:var(--red)}
+.card h3{font-size:24px}
+.card .sub{color:var(--soft);font-size:14px}
+.hits{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.hit{background:var(--mus);color:#2a1512;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.letter{grid-column:1/-1;font-family:"DM Serif Display",serif;font-size:28px;color:var(--red);border-bottom:2px solid var(--line);margin-top:6px}
+.empty{grid-column:1/-1;background:var(--tint);border-radius:22px;padding:40px 24px;text-align:center}
+.empty h2{font-size:34px;margin-bottom:8px}
+.empty p{color:var(--soft);margin:0 auto 18px;max-width:46ch}
+.empty .acts{justify-content:center}
+.empty .b-ghost{background:none;color:var(--red);border-color:var(--red)}
+.note{background:var(--tint);border-left:4px solid var(--mus);padding:10px 14px;border-radius:8px;margin-bottom:16px;font-size:15px}
+footer{border-top:2px solid var(--line);padding:22px 0 max(40px,env(safe-area-inset-bottom));color:var(--soft);font-size:14px}
+footer .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+footer .b-line{min-height:40px}
+</style>
+<main class="wrap">
+<div class="note" id="status" hidden></div>
+<p class="meta"><span id="count">Loading recipes…</span><span id="hint"></span></p>
+<div class="grid" id="grid"></div>
+</main>
+<footer>
+<div class="wrap row">
+<span>Recipes are saved in this browser only. Back them up now and then, or move them to another device.</span>
+<span class="acts">
+<button class="b-line" type="button" id="exportBtn">Back up recipes</button>
+<label class="b-line" style="display:inline-flex;align-items:center;border-radius:999px;padding:0 18px;min-height:40px;font-weight:600;cursor:pointer">Restore from backup<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+</span>
+</div>
+</footer>
+
+<style>
+dialog{border:0;border-radius:22px;padding:0;width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 40px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#1b1110aa}
+.dh{background:var(--red);color:#fff;padding:20px 22px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;position:sticky;top:0;z-index:1}
+.dh h2{font-size:32px}
+.x{background:#ffffff22;color:#fff;width:44px;padding:0;flex:none;font-size:22px}
+.db{padding:20px 22px 24px}
+.db h3{font-size:22px;margin:18px 0 8px;color:var(--red)}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.fact{background:#ffffff26;border-radius:999px;padding:3px 12px;font-size:14px}
+.ing{list-style:none;padding:0;margin:0}
+.ing li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.ing input{width:20px;height:20px;margin-top:3px;accent-color:var(--red);flex:none}
+.ing li.on span{text-decoration:line-through;color:var(--soft)}
+.ing mark{background:var(--mus);color:#2a1512;border-radius:4px;padding:0 3px}
+.steps{padding-left:1.4em;margin:0}
+.steps li{margin-bottom:10px}
+.foot{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px;justify-content:flex-end}
+.b-line{background:none;border:2px solid var(--line);color:var(--ink)}
+.b-red{background:var(--red);color:#fff}
+.b-del{background:none;color:var(--red);border:2px solid var(--red)}
+.f{display:grid;gap:14px}
+.f label{display:grid;gap:5px;font-weight:600;font-size:14px}
+.f small{font-weight:400;color:var(--soft)}
+.f input,.f textarea{border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;background:var(--bg);width:100%}
+.f textarea{resize:vertical}
+.f input:focus,.f textarea:focus{border-color:var(--red);outline:none}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:560px){.row3{grid-template-columns:1fr 1fr}}
+.drop{border:3px dashed var(--line);border-radius:18px;padding:28px 18px;text-align:center;display:grid;gap:10px;justify-items:center}
+.drop.over{border-color:var(--red);background:var(--tint)}
+.thumbs{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.thumbs img{height:110px;border-radius:10px;object-fit:cover}
+.prog{width:100%;height:10px;background:var(--line);border-radius:99px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+.err{color:var(--red);font-weight:600}
+.banner{background:var(--tint);border-radius:12px;padding:10px 14px;font-size:14px}
+details.raw summary{cursor:pointer;color:var(--soft);font-size:14px}
+details.raw pre{white-space:pre-wrap;background:var(--tint);padding:10px;border-radius:10px;font-size:13px;max-height:220px;overflow:auto}
+</style>
+
+<dialog id="view" aria-labelledby="vTitle">
+<div class="dh"><div><h2 id="vTitle"></h2><div class="facts" id="vFacts"></div></div><button class="x" type="button" data-close aria-label="Close">×</button></div>
+<div class="db">
+<h3>Ingredients</h3><ul class="ing" id="vIng"></ul>
+<h3>Steps</h3><ol class="steps" id="vSteps"></ol>
+<div id="vNotesWrap"><h3>Notes</h3><p id="vNotes" style="white-space:pre-wrap;margin:0"></p></div>
+<div class="foot">
+<button class="b-del" type="button" id="vDel">Delete</button>
+<button class="b-red" type="button" id="vEdit">Edit</button>
+</div>
+</div>
+</dialog>
+
+<dialog id="edit" aria-labelledby="eTitle">
+<div class="dh"><h2 id="eTitle">New recipe</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+<form class="db f" id="form">
+<div class="banner" id="eBanner" hidden></div>
+<label>Recipe name<input id="fName" required maxlength="120" placeholder="e.g. Lemon garlic chicken"></label>
+<div class="row3">
+<label>Serves<input id="fServes" maxlength="30" placeholder="4"></label>
+<label>Prep time<input id="fPrep" maxlength="30" placeholder="15 min"></label>
+<label>Cook time<input id="fCook" maxlength="30" placeholder="40 min"></label>
+</div>
+<label>Ingredients <small>One per line</small><textarea id="fIng" rows="7" required placeholder="2 chicken breasts&#10;3 cloves garlic&#10;1 lemon"></textarea></label>
+<label>Steps <small>One per line</small><textarea id="fSteps" rows="7" placeholder="Preheat the oven to 400°F.&#10;Mix the garlic and lemon…"></textarea></label>
+<label>Notes <small>Optional</small><textarea id="fNotes" rows="3" placeholder="Where it's from, swaps, tips"></textarea></label>
+<details class="raw" id="rawWrap" hidden><summary>Show all the text read from the photo</summary><pre id="rawText"></pre></details>
+<p class="err" id="eErr" hidden></p>
+<div class="foot"><button class="b-line" type="button" data-close>Cancel</button><button class="b-red" type="submit">Save recipe</button></div>
+</form>
+</dialog>
+
+<dialog id="scan" aria-labelledby="sTitle">
+<div class="dh"><h2 id="sTitle">Scan a recipe</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+<div class="db">
+<div class="drop" id="drop">
+<div class="thumbs" id="thumbs"></div>
+<p style="margin:0" id="dropText">Choose a clear, straight-on photo of a printed recipe, cookbook page or screenshot. Up to 3 photos if it runs over several pages.</p>
+<label class="b-red" style="display:inline-flex;align-items:center;border-radius:999px;padding:0 18px;min-height:44px;font-weight:600;cursor:pointer">Choose photos<input type="file" id="file" accept="image/*" multiple hidden></label>
+</div>
+<div id="busy" hidden style="margin-top:18px;display:grid;gap:8px"><p style="margin:0" id="busyText">Reading your recipe…</p><div class="prog"><i id="bar"></i></div></div>
+<p class="err" id="sErr" hidden></p>
+<p style="color:var(--soft);font-size:14px">Printed text works best; handwriting often doesn't read well. The first scan downloads the reader (about 15 MB) and takes a little longer. You'll get to check everything before it's saved.</p>
+<div class="foot"><button class="b-line" type="button" data-close>Cancel</button><button class="b-red" type="button" id="readBtn" disabled>Read recipe</button></div>
+</div>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="cTitle" style="width:min(420px,calc(100vw - 24px))">
+<div class="db"><h2 id="cTitle" style="font-size:28px">Delete this recipe?</h2><p id="cText" style="color:var(--soft)"></p>
+<div class="foot"><button class="b-line" type="button" data-close>Keep it</button><button class="b-red" type="button" id="cYes">Delete</button></div></div>
+</dialog>
+
+<dialog id="install" aria-labelledby="iTitle" style="width:min(460px,calc(100vw - 24px))">
+<div class="dh"><h2 id="iTitle">Install Recipe box</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+<div class="db" id="iBody"></div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
