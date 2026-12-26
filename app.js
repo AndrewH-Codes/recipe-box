@@ -107,7 +107,9 @@ const store = (() => {
   return {
     all: () => tx('readonly', s => s.getAll()),
     put: r => tx('readwrite', s => s.put(r)),
-    del: id => tx('readwrite', s => s.delete(id))
+    del: id => tx('readwrite', s => s.delete(id)),
+    clear: () => tx('readwrite', s => s.clear()),
+    replace: list => tx('readwrite', s => { s.clear(); for (const r of list) s.put(r); })
   };
 })();
 
@@ -128,11 +130,13 @@ async function load() {
 async function save(r) {
   recipes = recipes.filter(x => x.id !== r.id).concat(r);
   if (!memoryOnly) await store.put(r);
+  window.RecipeSync?.put(r);
   render();
 }
 async function remove(id) {
   recipes = recipes.filter(x => x.id !== id);
   if (!memoryOnly) await store.del(id);
+  window.RecipeSync?.del(id);
   render();
 }
 function showStatus(t) { $('status').hidden = !t; $('status').textContent = t || ''; }
@@ -401,7 +405,114 @@ $('installBtn').addEventListener('click', async () => {
   $('install').showModal();
 });
 
+/* ---------- accounts and sync (see sync.js) ---------- */
+let signedIn = null, authMode = 'in';
+const STATUS = { synced: 'Synced', saving: 'Syncing…', offline: 'Offline: changes will sync when you’re back online', error: 'Sync problem' };
+function accountLabel() {
+  const b = $('accountBtn');
+  if (!signedIn) { b.textContent = 'Sign in to sync'; return; }
+  const first = (signedIn.name || signedIn.email || 'Account').split(/[\s@]/)[0];
+  b.textContent = first + ' · ' + (STATUS[syncState] || 'Synced').split(':')[0];
+}
+let syncState = 'synced';
+function footerText() {
+  $('footText').textContent = signedIn
+    ? 'Your recipes are saved to your account and sync across every device you sign in on.'
+    : 'Recipes are saved in this browser only. Sign in to sync them across devices, or back them up now and then.';
+}
+window.RecipeApp = {
+  getLocal: () => recipes.slice(),
+  async replaceAll(list) {
+    recipes = list;
+    if (!memoryOnly) try { await store.replace(list); } catch {}
+    render();
+    if (current && $('view').open) { const r = recipes.find(x => x.id === current.id); r ? openView(r.id) : $('view').close(); }
+  },
+  async clearLocal() { recipes = []; if (!memoryOnly) try { await store.clear(); } catch {} render(); },
+  async restoreLocal(list) { recipes = list; if (!memoryOnly) try { await store.replace(list); } catch {} render(); },
+  setUser(u) {
+    signedIn = u;
+    accountLabel(); footerText();
+    if ($('account').open) showAccount();
+    if (u && $('account').open && authBusy) { authBusy = false; }
+  },
+  setSyncStatus(s, text) {
+    syncState = s; accountLabel();
+    if ($('account').open && signedIn) showAccount();
+    if (s === 'error' && text) showStatus(text);
+  },
+  syncReady() { $('accountBtn').hidden = false; accountLabel(); },
+  syncUnavailable(text) { $('accountBtn').hidden = true; if (getLocalMirror()) showStatus(text); },
+  authError(text) { if ($('account').open) authErr(text); else showStatus(text); },
+  restart(text) { try { sessionStorage.setItem('rb-msg', text); } catch {} location.reload(); }
+};
+function getLocalMirror() { try { return localStorage.getItem('rb-sync-uid'); } catch { return null; } }
+
+let authBusy = false;
+function authErr(t) { $('aErr').hidden = !t; $('aErr').textContent = t || ''; }
+function showAccount() {
+  $('aOut').hidden = !!signedIn; $('aIn').hidden = !signedIn;
+  $('aTitle').textContent = signedIn ? 'Your account' : (authMode === 'up' ? 'Create an account' : 'Sign in');
+  if (signedIn) {
+    $('aWho').textContent = signedIn.name ? `${signedIn.name} (${signedIn.email})` : signedIn.email;
+    $('aHow').textContent = signedIn.google ? 'Signed in with Google' : 'Signed in with email and password';
+    $('aSync').textContent = STATUS[syncState] || 'Synced';
+  } else {
+    $('aPw').autocomplete = authMode === 'up' ? 'new-password' : 'current-password';
+    $('aSubmit').textContent = authMode === 'up' ? 'Create account' : 'Sign in';
+    $('aSwitch').textContent = authMode === 'up' ? 'Already have an account? Sign in' : 'New here? Create an account';
+    $('aForgot').hidden = authMode === 'up';
+    $('aPwHint').hidden = authMode !== 'up';
+  }
+}
+function busy(on) { authBusy = on; for (const b of $('account').querySelectorAll('button:not([data-close])')) b.disabled = on; }
+$('accountBtn').addEventListener('click', () => { authErr(''); $('aNote').hidden = true; showAccount(); $('account').showModal(); });
+$('aSwitch').addEventListener('click', () => { authMode = authMode === 'up' ? 'in' : 'up'; authErr(''); showAccount(); });
+$('aGoogle').addEventListener('click', async () => {
+  authErr(''); busy(true);
+  try { await window.RecipeSync.signInGoogle(); } catch (e) { authErr(e.message); } finally { busy(false); }
+});
+$('aForm').addEventListener('submit', async e => {
+  e.preventDefault(); authErr(''); busy(true);
+  const email = $('aEmail').value.trim(), pw = $('aPw').value;
+  try {
+    if (authMode === 'up') await window.RecipeSync.signUpEmail(email, pw);
+    else await window.RecipeSync.signInEmail(email, pw);
+    $('aPw').value = '';
+  } catch (err) { authErr(err.message); } finally { busy(false); }
+});
+$('aForgot').addEventListener('click', async () => {
+  const email = $('aEmail').value.trim();
+  if (!email) { authErr('Type your email address above first, then click “Forgot password?” again.'); return; }
+  busy(true); authErr('');
+  try { await window.RecipeSync.resetPassword(email); $('aNote').hidden = false; $('aNote').textContent = `If an account uses ${email}, a link to reset the password is on its way. Check your spam folder too.`; }
+  catch (err) { authErr(err.message); } finally { busy(false); }
+});
+$('aSignOut').addEventListener('click', async () => {
+  busy(true);
+  try { await window.RecipeSync.signOut(); } catch (err) { authErr(err.message); busy(false); }
+});
+$('aDelete').addEventListener('click', () => {
+  $('account').close();
+  $('dPwWrap').hidden = !!signedIn?.google; $('dPw').value = ''; $('dKeep').checked = true;
+  $('dErr').hidden = true;
+  $('dHow').textContent = signedIn?.google ? 'Google will ask you to confirm it’s you.' : 'Enter your password to confirm it’s you.';
+  $('delAcct').showModal();
+});
+$('dYes').addEventListener('click', async () => {
+  $('dErr').hidden = true; $('dYes').disabled = true; $('dYes').textContent = 'Deleting…';
+  try { await window.RecipeSync.deleteAccount({ password: $('dPw').value, keepCopy: $('dKeep').checked }); }
+  catch (err) { $('dErr').hidden = false; $('dErr').textContent = err.message; }
+  finally { $('dYes').disabled = false; $('dYes').textContent = 'Delete my account'; }
+});
+try { const m = sessionStorage.getItem('rb-msg'); if (m) { sessionStorage.removeItem('rb-msg'); showStatus(m); } } catch {}
+footerText();
+
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-load();
+load().then(() => {
+  if (window.RECIPE_BOX_FIREBASE) {
+    const s = document.createElement('script'); s.type = 'module'; s.src = 'sync.js'; document.body.append(s);
+  }
+});
 }

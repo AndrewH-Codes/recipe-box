@@ -17,3 +17,17 @@ To update the app later, upload the changed files the same way. People get the n
 - `app.js`: everything the app does: saving, search, photo reading, backup
 - `sw.js`: lets the app open offline and be installed
 - `manifest.webmanifest` and the `icon` files: the app's name and icons when installed
+
+## Accounts and syncing (optional)
+
+Sign-in and syncing use Google Firebase's free plan. Until `firebase-config.js` has settings, the app works without accounts and the Sign in button stays hidden.
+
+1. Go to https://console.firebase.google.com and create a project (Google Analytics can be off).
+2. **Authentication** > **Get started** > **Sign-in method**: turn on **Email/Password** and **Google**.
+3. **Authentication** > **Settings** > **Authorized domains**: add `andrewh-codes.github.io`.
+4. **Firestore Database** > **Create database** > **production mode**. In its **Rules** tab, paste the contents of `firestore.rules` and click **Publish**.
+5. **Project settings** (gear icon) > **Your apps** > the web icon `</>`: register an app, copy the `firebaseConfig` object, and paste it into `firebase-config.js` in place of `null`.
+
+- `sync.js`: sign-in, syncing and account deletion
+- `firestore.rules`: security rules that keep each person's recipes private
+- `privacy.html`: what the app stores and how to delete it
