@@ -1,5 +1,5 @@
 // Recipe box service worker: lets the app open offline once it has been visited.
-const CACHE = 'recipe-box-v2';
+const CACHE = 'recipe-box-v3';
 const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'firebase-config.js', 'sync.js', 'privacy.html'];
 
 self.addEventListener('install', e => {

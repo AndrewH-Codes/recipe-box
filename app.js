@@ -441,14 +441,14 @@ window.RecipeApp = {
     if ($('account').open && signedIn) showAccount();
     if (s === 'error' && text) showStatus(text);
   },
-  syncReady() { $('accountBtn').hidden = false; accountLabel(); },
-  syncUnavailable(text) { $('accountBtn').hidden = true; if (getLocalMirror()) showStatus(text); },
+  syncReady() { syncLoadError = ''; $('accountBtn').hidden = false; accountLabel(); if ($('account').open) { authErr(''); showAccount(); } },
+  syncUnavailable(text) { syncLoadError = text; $('accountBtn').hidden = false; if ($('account').open) authErr(text); },
   authError(text) { if ($('account').open) authErr(text); else showStatus(text); },
   restart(text) { try { sessionStorage.setItem('rb-msg', text); } catch {} location.reload(); }
 };
 function getLocalMirror() { try { return localStorage.getItem('rb-sync-uid'); } catch { return null; } }
 
-let authBusy = false;
+let authBusy = false, syncLoadError = '';
 function authErr(t) { $('aErr').hidden = !t; $('aErr').textContent = t || ''; }
 function showAccount() {
   $('aOut').hidden = !!signedIn; $('aIn').hidden = !signedIn;
@@ -466,16 +466,20 @@ function showAccount() {
   }
 }
 function busy(on) { authBusy = on; for (const b of $('account').querySelectorAll('button:not([data-close])')) b.disabled = on; }
-$('accountBtn').addEventListener('click', () => { authErr(''); $('aNote').hidden = true; showAccount(); $('account').showModal(); });
+$('accountBtn').addEventListener('click', () => {
+  authErr(window.RecipeSync ? '' : (syncLoadError || 'Sign-in is still loading. Give it a few seconds.'));
+  $('aNote').hidden = true; showAccount(); $('account').showModal();
+});
 $('aSwitch').addEventListener('click', () => { authMode = authMode === 'up' ? 'in' : 'up'; authErr(''); showAccount(); });
 $('aGoogle').addEventListener('click', async () => {
   authErr(''); busy(true);
-  try { await window.RecipeSync.signInGoogle(); } catch (e) { authErr(e.message); } finally { busy(false); }
+  try { if (!window.RecipeSync) throw new Error(syncLoadError || 'Sign-in is still loading. Give it a few seconds.'); await window.RecipeSync.signInGoogle(); } catch (e) { authErr(e.message); } finally { busy(false); }
 });
 $('aForm').addEventListener('submit', async e => {
   e.preventDefault(); authErr(''); busy(true);
   const email = $('aEmail').value.trim(), pw = $('aPw').value;
   try {
+    if (!window.RecipeSync) throw new Error(syncLoadError || 'Sign-in is still loading. Give it a few seconds.');
     if (authMode === 'up') await window.RecipeSync.signUpEmail(email, pw);
     else await window.RecipeSync.signInEmail(email, pw);
     $('aPw').value = '';
@@ -512,7 +516,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 
 load().then(() => {
   if (window.RECIPE_BOX_FIREBASE) {
-    const s = document.createElement('script'); s.type = 'module'; s.src = 'sync.js'; document.body.append(s);
+    $('accountBtn').hidden = false; accountLabel();
+    const s = document.createElement('script'); s.type = 'module'; s.src = 'sync.js?v=3';
+    s.onerror = () => window.RecipeApp.syncUnavailable('Sign-in couldn’t load (sync.js didn’t download). Check your internet connection and reload.');
+    document.body.append(s);
   }
 });
 }

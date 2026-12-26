@@ -6,7 +6,7 @@ const App = window.RecipeApp;
 
 if (cfg && App) start().catch(err => {
   console.error('Sync failed to start', err);
-  App.syncUnavailable('Sign-in couldn’t load. Check your internet connection; your recipes on this device still work.');
+  App.syncUnavailable('Sign-in couldn’t start: ' + (err?.code || err?.message || err) + '. Your recipes on this device still work.');
 });
 
 async function start() {
